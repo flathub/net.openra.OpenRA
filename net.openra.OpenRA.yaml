@@ -1,12 +1,12 @@
 app-id: net.openra.OpenRA
 runtime: org.freedesktop.Platform
-runtime-version: '26.08'
+runtime-version: "26.08"
 sdk: org.freedesktop.Sdk
 command: openra-ra
-rename-desktop-file: net.openra.OpenRA-ra.desktop
-rename-icon: net.openra.OpenRA-ra
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.dotnet10
+rename-desktop-file: net.openra.OpenRA-ra.desktop
+rename-icon: net.openra.OpenRA-ra
 finish-args:
   - --socket=wayland
   - --socket=fallback-x11
@@ -27,25 +27,9 @@ build-options:
   append-pkg-config-path: /usr/lib/sdk/dotnet10/lib/pkgconfig
 modules:
   - shared-modules/lua5.1/lua-5.1.5.json
+
   - name: OpenRA
-    sources:
-      - type: archive
-        strip-components: 0
-        url: https://github.com/OpenRA/OpenRA/releases/download/playtest-20261026/OpenRA-playtest-20261026-source.tar.bz2
-        sha256: 72d51efe388542954caccec90309a044564ebe7811b9acdfaef904400f11ea16
-        x-checker-data:
-          type: json
-          url: https://api.github.com/repos/OpenRA/OpenRA/releases
-          version-query: '[.[].tag_name | select(startswith("release-") or startswith("playtest-"))]
-            | sort_by(split("-")[1:])[-1]'
-          url-query: .[].assets[] | select(.name == "OpenRA-" + $version + "-source.tar.bz2").browser_download_url
-      - type: file
-        path: nuget.config.xml
-        dest-filename: nuget.config
-      # Generate nuget sources by running `python3 ./nuget-sources-generator.py`
-      - nuget-sources.json
-      - type: file
-        path: openra.metainfo.xml.in
+    buildsystem: simple
     build-options:
       arch:
         aarch64:
@@ -54,7 +38,6 @@ modules:
         x86_64:
           env:
             RUNTIME: linux-x64
-    buildsystem: simple
     build-commands:
       - if git rev-parse 2>/dev/null; then make version; fi
       - make prefix=/app TARGETPLATFORM="${RUNTIME}" all
@@ -73,9 +56,34 @@ modules:
         fi
         sed -e "s/{RELEASE_VERSION}/${version}/g" -e "s/{RELEASE_DATE}/${date}/g" openra.metainfo.xml.in >openra.metainfo.xml
         install -Dm0644 -t /app/share/metainfo openra.metainfo.xml
+    sources:
+      - type: archive
+        url: https://github.com/OpenRA/OpenRA/releases/download/playtest-20261026/OpenRA-playtest-20261026-source.tar.bz2
+        sha256: 72d51efe388542954caccec90309a044564ebe7811b9acdfaef904400f11ea16
+        strip-components: 0
+        x-checker-data:
+          type: json
+          url: https://api.github.com/repos/OpenRA/OpenRA/releases
+          version-query: '[.[].tag_name | select(startswith("release-") or startswith("playtest-"))] | sort_by(split("-")[1:])[-1]'
+          url-query: .[].assets[] | select(.name == "OpenRA-" + $version + "-source.tar.bz2").browser_download_url
+      - type: file
+        path: nuget.config.xml
+        dest-filename: nuget.config
+      # Generate nuget sources by running `python3 ./nuget-sources-generator.py`
+      - nuget-sources.json
+      - type: file
+        path: openra.metainfo.xml.in
 
   - name: wrapper
     buildsystem: simple
+    build-commands:
+      - install -Dm0755 -t /app/bin wrapper
+      - |
+        set -e
+        for f in openra-{ra,cnc,d2k}{,-server}; do
+          mv "/app/bin/$f" "/app/bin/$f.real"
+          ln -s wrapper "/app/bin/$f"
+        done
     sources:
       - type: script
         commands:
@@ -90,20 +98,11 @@ modules:
             done
           - exec "$0.real" "$@"
         dest-filename: wrapper
-    build-commands:
-      - install -Dm0755 -t /app/bin wrapper
-      - |
-        set -e
-        for f in openra-{ra,cnc,d2k}{,-server}; do
-          mv "/app/bin/$f" "/app/bin/$f.real"
-          ln -s wrapper "/app/bin/$f"
-        done
 
   - name: export
     buildsystem: simple
     build-commands:
-      - sed -i 's/\(<launchable\(\s[^>]*\)\?>\)openra\(-[^<]*\.desktop<\)/\1net.openra.OpenRA\3/g'
-        /app/share/metainfo/openra.metainfo.xml
+      - sed -i 's/\(<launchable\(\s[^>]*\)\?>\)openra\(-[^<]*\.desktop<\)/\1net.openra.OpenRA\3/g' /app/share/metainfo/openra.metainfo.xml
       - sed -i 's/Icon=openra/Icon=net.openra.OpenRA/' /app/share/applications/openra-{ra,cnc,d2k}.desktop
       - |
         set -e
