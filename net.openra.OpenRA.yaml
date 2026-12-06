@@ -71,6 +71,11 @@ modules:
         dest-filename: nuget.config
       # Generate nuget sources by running `python3 ./nuget-sources-generator.py`
       - nuget-sources.json
+      # Keep the existing GeoIP database
+      - type: script
+        commands:
+          - '# NOP'
+        dest-filename: fetch-geoip.sh
       - type: file
         path: openra.metainfo.xml.in
 
